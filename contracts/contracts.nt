@@ -991,6 +991,7 @@
 <https://ont.paiml.dev/v1alpha1/symbol/ch3_guard::guard_demo::Summary::contract_holds> <https://ont.paiml.dev/v1alpha1/sym/attribute> "doc"^^<http://www.w3.org/2001/XMLSchema#string> .
 <https://ont.paiml.dev/v1alpha1/symbol/ch3_guard::guard_demo::Summary::contract_holds> <https://ont.paiml.dev/v1alpha1/sym/bindingStatus> "implemented"^^<http://www.w3.org/2001/XMLSchema#string> .
 <https://ont.paiml.dev/v1alpha1/symbol/ch3_guard::guard_demo::Summary::contract_holds> <https://ont.paiml.dev/v1alpha1/sym/crate> "ch3_guard"^^<http://www.w3.org/2001/XMLSchema#string> .
+<https://ont.paiml.dev/v1alpha1/symbol/ch3_guard::guard_demo::Summary::contract_holds> <https://ont.paiml.dev/v1alpha1/sym/equation> "c1-3-4-guardrails-every-rule-trips-its-case"^^<http://www.w3.org/2001/XMLSchema#string> .
 <https://ont.paiml.dev/v1alpha1/symbol/ch3_guard::guard_demo::Summary::contract_holds> <https://ont.paiml.dev/v1alpha1/sym/equation> "log_never_holds_the_text"^^<http://www.w3.org/2001/XMLSchema#string> .
 <https://ont.paiml.dev/v1alpha1/symbol/ch3_guard::guard_demo::Summary::contract_holds> <https://ont.paiml.dev/v1alpha1/sym/file> "crates/ch3-guard/src/guard_demo.rs"^^<http://www.w3.org/2001/XMLSchema#string> .
 <https://ont.paiml.dev/v1alpha1/symbol/ch3_guard::guard_demo::Summary::contract_holds> <https://ont.paiml.dev/v1alpha1/sym/implements> <https://ont.paiml.dev/v1alpha1/contract/guardrails-v1> .

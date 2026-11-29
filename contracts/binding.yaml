@@ -317,3 +317,10 @@ bindings:
     signature: 'fn contract_holds(&self) -> bool'
     status: implemented
     notes: Lesson 1.3 demo scene contract. Asserted by the lesson3_quantize bin; falsified by quantize::tests::contract_rejects_unsorted_sizes_and_bad_speed and exercised offline by quantize::tests::offline_run_satisfies_the_contract.
+  - contract: guardrails-v1.yaml
+    equation: c1-3-4-guardrails-every-rule-trips-its-case
+    module_path: ch3_guard::guard_demo::Summary
+    function: contract_holds
+    signature: 'fn contract_holds(&self) -> bool'
+    status: implemented
+    notes: Lesson 3.4 demo scene contract. Asserted by the lesson34_guardrails bin offline; falsified by guard_demo::tests::falsifier_a_rule_that_does_not_fire_is_a_mismatch and falsifier_a_near_miss_that_trips_is_a_mismatch.
