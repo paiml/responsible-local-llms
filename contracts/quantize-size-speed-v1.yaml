@@ -34,6 +34,18 @@ equations:
     postconditions:
       - "tokens_per_second.is_finite() && tokens_per_second > 0.0"
 
+  c1-1-3-quantize-runs-and-prints-sizes:
+    formula: "run(cfg) prints one size per quantization level, sizes ascending, and reports tps = completion_tokens / elapsed_seconds"
+    domain: "one run of the lesson3_quantize bin (the lesson 1.3 demo scene)"
+    codomain: "Summary with contract_holds() = true, or an error"
+    invariants:
+      - "the printed sizes are ascending: q4_k_m < q8_0 < f16"
+      - "the reported speed is finite and positive"
+    preconditions:
+      - "offline: the fixture completion; live: the configured runtime answers"
+    postconditions:
+      - "summary.contract_holds()"
+
 proof_obligations:
   - type: monotonicity
     property: "Smaller quantization is a smaller file"
@@ -43,6 +55,11 @@ proof_obligations:
     property: "Speed is a real measured number"
     formal: "contract_holds(s) ⇒ isfinite(s.tps) ∧ s.tps > 0"
     applies_to: measured_speed
+
+  - type: invariant
+    property: "The lesson 1.3 run prints ascending sizes and a real speed"
+    formal: "run(cfg) = Ok(s) ⇒ contract_holds(s)"
+    applies_to: c1-1-3-quantize-runs-and-prints-sizes
 
 falsification_tests:
   - id: FALSIFY-L3-001
@@ -60,6 +77,12 @@ falsification_tests:
     prediction: "lesson3_quantize prints its contract line for apr, ollama and llamacpp"
     test: "tests/bins.rs::lesson3_prints_its_contract_for_each_runtime; tests/configured_runtime.rs live"
     if_fails: "the bin no longer asserts the contract"
+
+  - id: FALSIFY-L3-004
+    rule: "The lesson run satisfies its own contract"
+    prediction: "an offline run returns a Summary whose contract holds, at 16 tokens per second from the fixture, and prints q4_k_m"
+    test: "quantize::tests::offline_run_satisfies_the_contract"
+    if_fails: "the run no longer prints the sizes in order or no longer measures speed"
 
 qa_gate:
   id: F-L3-001
