@@ -310,3 +310,10 @@ bindings:
   signature: 'fn contract_holds(&self) -> bool'
   status: implemented
   notes: Asserted by the lesson4_tool_abuse bin; falsified by abuse::tests.
+-   contract: eval-determinism-v1.yaml
+    equation: c1-2-4-flaky-cases-show-a-pass-rate
+    module_path: ch2_evals::flakiness::Summary
+    function: contract_holds
+    signature: 'fn contract_holds(&self) -> bool'
+    status: implemented
+    notes: Lesson 2.4 demo scene contract. Asserted by the lesson4_flakiness bin offline; falsified by flakiness::tests::contract_fails_when_a_repeat_differs and contract_fails_when_sampling_never_flakes_offline_but_not_live.
