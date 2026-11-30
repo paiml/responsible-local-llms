@@ -60,7 +60,7 @@ fn lesson3_prints_its_contract_for_each_runtime() {
             &[("RLL_RUNTIME", rt)],
         );
         assert!(ok, "{rt}");
-        assert!(out.contains("bodies sent to the hosted stand-in: 3"));
+        assert!(out.contains("bodies sent to the hosted stand-in: 4"));
         assert!(out.contains("contract: sensitive prompts never leave the machine OK"));
     }
 }
