@@ -27,9 +27,14 @@ pub struct ChatRequest {
 /// token budget instead of the model. Every live prompt goes through [`direct`].
 pub const DIRECT: &str = " /no_think";
 
-/// The prompt with the direct-answer switch appended.
+/// The prompt with the direct-answer switch appended once (a prompt that already ends with it
+/// is returned unchanged, so stacked wrappers never send the switch twice).
 pub fn direct(prompt: &str) -> String {
-    format!("{prompt}{DIRECT}")
+    if prompt.ends_with(DIRECT) {
+        prompt.to_string()
+    } else {
+        format!("{prompt}{DIRECT}")
+    }
 }
 
 impl ChatRequest {
@@ -165,6 +170,7 @@ mod tests {
     #[test]
     fn direct_appends_the_no_think_switch() {
         assert_eq!(direct("Q"), "Q /no_think");
+        assert_eq!(direct("Q /no_think"), "Q /no_think");
         let r = ChatRequest::direct("m", "Q");
         assert_eq!(r.messages[0].content, "Q /no_think");
         assert_eq!(r.max_tokens, 64);

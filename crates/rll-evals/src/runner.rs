@@ -10,7 +10,8 @@ pub trait Responder {
     fn answer(&self, prompt: &str, seed: u32, temperature: f32) -> Result<String, Error>;
 }
 
-/// A real runtime (apr, Ollama or llama.cpp) behind `rll-client`.
+/// A real runtime (apr, Ollama or llama.cpp) behind `rll-client`. Every prompt asks for a
+/// direct answer (`rll_client::chat::DIRECT`), so a thinking model answers inside the token budget.
 pub struct ClientResponder {
     pub client: Client,
     pub model: String,
@@ -18,7 +19,7 @@ pub struct ClientResponder {
 
 impl Responder for ClientResponder {
     fn answer(&self, prompt: &str, seed: u32, temperature: f32) -> Result<String, Error> {
-        let mut req = ChatRequest::new(&self.model, prompt);
+        let mut req = ChatRequest::direct(&self.model, prompt);
         req.seed = seed;
         req.temperature = temperature;
         Ok(self.client.chat(&req)?.content)
