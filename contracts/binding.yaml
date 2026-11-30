@@ -317,3 +317,10 @@ bindings:
     signature: 'fn contract_holds(&self) -> bool'
     status: implemented
     notes: Lesson 1.3 demo scene contract. Asserted by the lesson3_quantize bin; falsified by quantize::tests::contract_rejects_unsorted_sizes_and_bad_speed and exercised offline by quantize::tests::offline_run_satisfies_the_contract.
+  - contract: three-runtimes-agree-v1.yaml
+    equation: c1-1-2-one-model-three-runtimes
+    module_path: ch1_sovereign::three_runtimes::Summary
+    function: contract_holds
+    signature: 'fn contract_holds(&self) -> bool'
+    status: implemented
+    notes: Lesson 1.2 demo scene contract. Asserted by the lesson2_three_runtimes bin; falsified by three_runtimes::tests::contract_fails_when_a_runtime_is_missing and three_runtimes::tests::contract_fails_on_a_wrong_answer, and exercised offline by three_runtimes::tests::offline_run_satisfies_the_contract.

@@ -808,6 +808,7 @@
 <https://ont.paiml.dev/v1alpha1/symbol/ch1_sovereign::three_runtimes::Summary::contract_holds> <https://ont.paiml.dev/v1alpha1/sym/attribute> "doc"^^<http://www.w3.org/2001/XMLSchema#string> .
 <https://ont.paiml.dev/v1alpha1/symbol/ch1_sovereign::three_runtimes::Summary::contract_holds> <https://ont.paiml.dev/v1alpha1/sym/bindingStatus> "implemented"^^<http://www.w3.org/2001/XMLSchema#string> .
 <https://ont.paiml.dev/v1alpha1/symbol/ch1_sovereign::three_runtimes::Summary::contract_holds> <https://ont.paiml.dev/v1alpha1/sym/crate> "ch1_sovereign"^^<http://www.w3.org/2001/XMLSchema#string> .
+<https://ont.paiml.dev/v1alpha1/symbol/ch1_sovereign::three_runtimes::Summary::contract_holds> <https://ont.paiml.dev/v1alpha1/sym/equation> "c1-1-2-one-model-three-runtimes"^^<http://www.w3.org/2001/XMLSchema#string> .
 <https://ont.paiml.dev/v1alpha1/symbol/ch1_sovereign::three_runtimes::Summary::contract_holds> <https://ont.paiml.dev/v1alpha1/sym/equation> "runtimes_agree"^^<http://www.w3.org/2001/XMLSchema#string> .
 <https://ont.paiml.dev/v1alpha1/symbol/ch1_sovereign::three_runtimes::Summary::contract_holds> <https://ont.paiml.dev/v1alpha1/sym/file> "crates/ch1-sovereign/src/three_runtimes.rs"^^<http://www.w3.org/2001/XMLSchema#string> .
 <https://ont.paiml.dev/v1alpha1/symbol/ch1_sovereign::three_runtimes::Summary::contract_holds> <https://ont.paiml.dev/v1alpha1/sym/implements> <https://ont.paiml.dev/v1alpha1/contract/three-runtimes-agree-v1> .
