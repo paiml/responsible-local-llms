@@ -320,4 +320,32 @@ mod tests {
         };
         assert!(matches!(r.answer("p", 1, 0.0), Err(Error::Json(_))));
     }
+
+    /// Records the last request body, then answers with one fixed reply.
+    struct Capture(std::rc::Rc<std::cell::RefCell<String>>);
+
+    impl rll_client::Transport for Capture {
+        fn post_json(&self, _url: &str, body: &str) -> Result<rll_client::Reply, Error> {
+            *self.0.borrow_mut() = body.to_string();
+            Ok(rll_client::Reply {
+                body: r#"{"choices":[{"message":{"content":"ok"}}]}"#.into(),
+                elapsed: Duration::from_millis(1),
+            })
+        }
+    }
+
+    #[test]
+    fn client_responder_asks_for_a_direct_answer_once() {
+        let sent = std::rc::Rc::new(std::cell::RefCell::new(String::new()));
+        let r = ClientResponder {
+            client: Client::new(Runtime::Apr, "http://x:1", Box::new(Capture(sent.clone()))),
+            model: "m".into(),
+        };
+        r.answer("Q", 1, 0.0).unwrap();
+        let v: serde_json::Value = serde_json::from_str(&sent.borrow()).unwrap();
+        assert_eq!(v["messages"][0]["content"], "Q /no_think");
+        r.answer("Q /no_think", 1, 0.0).unwrap();
+        let v: serde_json::Value = serde_json::from_str(&sent.borrow()).unwrap();
+        assert_eq!(v["messages"][0]["content"], "Q /no_think");
+    }
 }
