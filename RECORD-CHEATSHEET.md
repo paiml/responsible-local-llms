@@ -152,3 +152,16 @@ ch0: none exists; dropped from the sheet 2026-11-21
    - `cargo run -p ch5-governance --bin lesson3_sensitivity_router` — `RAN PASS` (`ch5-lesson3_sensitivity_router` via `scripts/record-ready.sh` on `kfocus` at `99c368f`), `READ evidence/demo-bins.jsonl:23`, `READ scripts/record-ready.sh:101`
 5. Lesson 5.4 — Responsible-AI checklist gate:
    - `cargo run -p ch5-governance --bin lesson4_checklist` — `RAN PASS` (`ch5-lesson4_checklist` via `scripts/record-ready.sh` on `kfocus` at `99c368f`), `READ README.md:104`, `READ evidence/demo-bins.jsonl:24`, `READ scripts/record-ready.sh:102`
+
+---
+
+## Lesson 5.3 take: one send per narrated run
+
+Each line is typed once in the take, in this order. The binary comes from `cargo run` (first line) and is then on PATH in the take shell.
+
+1. Offline, recorded replies (default runtime `ollama`): `cargo run -q -p ch5-governance --bin lesson3_sensitivity_router`
+2. Live mode, absent server (fails at the first sensitive prompt): `RLL_LIVE=1 RLL_BASE_URL=http://127.0.0.1:9 lesson3_sensitivity_router`
+3. Recorded replies, runtime apr: `RLL_RUNTIME=apr lesson3_sensitivity_router`
+4. Recorded replies, runtime ollama: `RLL_RUNTIME=ollama lesson3_sensitivity_router`
+5. Recorded replies, runtime llamacpp: `RLL_RUNTIME=llamacpp lesson3_sensitivity_router`
+6. Unknown runtime, refused before any routing: `RLL_RUNTIME=vllm lesson3_sensitivity_router`
