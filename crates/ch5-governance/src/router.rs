@@ -378,7 +378,8 @@ mod tests {
         assert_eq!(s.rows.len(), 8);
         let text = String::from_utf8(out).unwrap();
         assert!(text.contains("Local [\"card-number\"]"));
-        assert!(text.contains("bodies sent to the hosted stand-in: 3"));
+        assert!(text.contains("bodies sent to the hosted stand-in: 4"));
+        assert!(!text.contains('@'), "no address on screen");
     }
 
     #[test]
