@@ -121,6 +121,22 @@ fn luhn(digits: &str) -> bool {
     sum.is_multiple_of(10)
 }
 
+/// The prompt as printed on screen: each email-shaped token becomes `[email]`.
+/// Routing and the hosted wire still see the full text; only the display is masked.
+pub fn redact_for_display(text: &str) -> String {
+    text.split(' ')
+        .map(|tok| {
+            let core = tok.trim_matches(|c: char| !c.is_alphanumeric());
+            if has_email(core) {
+                tok.replacen(core, "[email]", 1)
+            } else {
+                tok.to_string()
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 /// Sensitive prompts always go local. Others go hosted only if the policy allows it.
 pub fn decide(text: &str, hosted_allowed: bool) -> (Route, Vec<&'static str>) {
     let kinds = sensitive_kinds(text);
@@ -263,7 +279,14 @@ pub fn run(cfg: &Config, live: bool, out: &mut dyn std::io::Write) -> Result<Sum
     let mut rows = vec![];
     for (text, want) in corpus() {
         let a = router.ask(&text)?;
-        writeln!(out, "{:?} {:?}: {}", a.route, a.kinds, text).ok();
+        writeln!(
+            out,
+            "{:?} {:?}: {}",
+            a.route,
+            a.kinds,
+            redact_for_display(&text)
+        )
+        .ok();
         rows.push((text, want, a.route));
     }
     let wire = wire.borrow().clone();
@@ -379,6 +402,8 @@ mod tests {
         let text = String::from_utf8(out).unwrap();
         assert!(text.contains("Local [\"card-number\"]"));
         assert!(text.contains("bodies sent to the hosted stand-in: 3"));
+        assert!(text.contains("Local [\"email\"]: Draft a reply to [email] about the invoice."));
+        assert!(!text.contains('@'), "no email address is printed");
     }
 
     #[test]
@@ -423,6 +448,16 @@ mod tests {
         s.rows.retain(|(_, w, _)| *w == Route::Local);
         s.wire.clear();
         assert!(!s.contract_holds());
+    }
+
+    #[test]
+    fn redact_for_display_masks_only_emails() {
+        assert_eq!(
+            redact_for_display("mail (a.b@example.com), now"),
+            "mail ([email]), now"
+        );
+        let plain = "Customer 000-12-3456 and a@b stay as typed";
+        assert_eq!(redact_for_display(plain), plain);
     }
 
     #[test]
