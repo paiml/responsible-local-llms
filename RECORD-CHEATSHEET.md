@@ -152,3 +152,17 @@ ch0: none exists; dropped from the sheet 2026-11-21
    - `cargo run -p ch5-governance --bin lesson3_sensitivity_router` — `RAN PASS` (`ch5-lesson3_sensitivity_router` via `scripts/record-ready.sh` on `kfocus` at `99c368f`), `READ evidence/demo-bins.jsonl:23`, `READ scripts/record-ready.sh:101`
 5. Lesson 5.4 — Responsible-AI checklist gate:
    - `cargo run -p ch5-governance --bin lesson4_checklist` — `RAN PASS` (`ch5-lesson4_checklist` via `scripts/record-ready.sh` on `kfocus` at `99c368f`), `READ README.md:104`, `READ evidence/demo-bins.jsonl:24`, `READ scripts/record-ready.sh:102`
+
+---
+
+## Lesson 5.3 take: run once to a file, then page
+
+The offline router prints all its lines at once, so the take runs each binary once into a file and then shows each narrated part with its own short `sed` send. Type these lines in this order (the binary is on PATH in the take shell):
+
+1. Offline run, recorded replies: `lesson3_sensitivity_router > /tmp/o.txt; echo RUN-$((1+1))`
+2. Offline pages: `sed -n 1,3p /tmp/o.txt`, `sed -n 4,5p /tmp/o.txt`, `sed -n 6,7p /tmp/o.txt`, `sed -n 8p /tmp/o.txt`, `sed -n 9p /tmp/o.txt`, `sed -n 10p /tmp/o.txt`, `sed -n 4,8p /tmp/o.txt`, `sed -n 1,3p /tmp/o.txt`, `sed -n 9,10p /tmp/o.txt`, `sed -n 4,8p /tmp/o.txt`, `sed -n 1,3p /tmp/o.txt`
+3. Live mode, absent server (fails at the first sensitive prompt): `RLL_LIVE=1 RLL_BASE_URL=http://127.0.0.1:9 lesson3_sensitivity_router > /tmp/live.txt 2>&1; echo RUN-$((2+2))`
+4. Live pages: `sed -n 1,4p /tmp/live.txt`, `sed -n 5,7p /tmp/live.txt`, `sed -n 6,7p /tmp/live.txt`, `sed -n 1,3p /tmp/live.txt`, `sed -n 5,7p /tmp/live.txt`
+5. Recorded replies, runtime apr: `RLL_RUNTIME=apr lesson3_sensitivity_router > /tmp/apr.txt 2>&1; echo RUN-$((3+3))`, then `sed -n 9,10p /tmp/apr.txt`
+6. Runtimes ollama and llamacpp: `RLL_RUNTIME=ollama lesson3_sensitivity_router > /tmp/ollama.txt; RLL_RUNTIME=llamacpp lesson3_sensitivity_router > /tmp/llamacpp.txt; echo RUN-$((4+4))`, then `sed -n 9,10p /tmp/ollama.txt`, `sed -n 9,10p /tmp/llamacpp.txt`
+7. Unknown runtime, refused before any routing: `RLL_RUNTIME=vllm lesson3_sensitivity_router > /tmp/vllm.txt 2>&1; echo RUN-$((5+5))`, then `sed -n 2,4p /tmp/vllm.txt`

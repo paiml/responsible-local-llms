@@ -324,3 +324,10 @@ bindings:
     signature: 'fn contract_holds(&self) -> bool'
     status: implemented
     notes: Lesson 3.4 demo scene contract. Asserted by the lesson34_guardrails bin offline; falsified by guard_demo::tests::falsifier_a_rule_that_does_not_fire_is_a_mismatch and falsifier_a_near_miss_that_trips_is_a_mismatch.
+  - contract: three-runtimes-agree-v1.yaml
+    equation: c1-1-2-one-model-three-runtimes
+    module_path: ch1_sovereign::three_runtimes::Summary
+    function: contract_holds
+    signature: 'fn contract_holds(&self) -> bool'
+    status: implemented
+    notes: Lesson 1.2 demo scene contract. Asserted by the lesson2_three_runtimes bin; falsified by three_runtimes::tests::contract_fails_when_a_runtime_is_missing and three_runtimes::tests::contract_fails_on_a_wrong_answer, and exercised offline by three_runtimes::tests::offline_run_satisfies_the_contract.

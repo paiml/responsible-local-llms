@@ -25,6 +25,18 @@ equations:
       - "summary.contract_holds() implies summary.answers.len() == 3"
       - "summary.contract_holds() implies summary.answers.iter().all(|(_, c)| c.content.contains(\"Paris\"))"
 
+  c1-1-2-one-model-three-runtimes:
+    formula: "run(live=false) asks every runtime in Runtime::ALL the one deterministic request and returns a Summary whose contract holds"
+    domain: "one run of the lesson2_three_runtimes bin with RLL_LIVE unset (the lesson 1.2 demo scene)"
+    codomain: "Summary with contract_holds() = true, or an error"
+    invariants:
+      - "the run prints one line per runtime: apr, ollama, llamacpp"
+      - "every printed answer contains Paris"
+    preconditions:
+      - "offline: the stored fixture replies; live: the three servers answer"
+    postconditions:
+      - "summary.contract_holds()"
+
 proof_obligations:
   - type: invariant
     property: "No runtime is skipped"
@@ -34,6 +46,11 @@ proof_obligations:
     property: "A wrong answer breaks the contract"
     formal: "∃ (r, c): \"Paris\" ⊄ c.content ⇒ ¬contract_holds(s)"
     applies_to: runtimes_agree
+
+  - type: invariant
+    property: "The lesson 1.2 run names all three runtimes and they agree"
+    formal: "run(false) = Ok(s) ⇒ contract_holds(s)"
+    applies_to: c1-1-2-one-model-three-runtimes
 
 falsification_tests:
   - id: FALSIFY-L2-001
@@ -51,6 +68,12 @@ falsification_tests:
     prediction: "lesson2_three_runtimes prints 'contract: three runtimes agree OK' and exits 0"
     test: "tests/bins.rs::lesson2_prints_its_contract"
     if_fails: "the bin no longer asserts the contract"
+
+  - id: FALSIFY-L2-004
+    rule: "The lesson run satisfies its own contract"
+    prediction: "an offline run returns a Summary whose contract holds and prints apr, ollama and llamacpp"
+    test: "three_runtimes::tests::offline_run_satisfies_the_contract"
+    if_fails: "the run no longer asks every runtime or no longer checks the answers"
 
 qa_gate:
   id: F-L2-001
