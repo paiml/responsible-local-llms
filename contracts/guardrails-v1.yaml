@@ -29,8 +29,21 @@ equations:
     codomain: "one line per decision: guard stage=S rule=R action=A chars=N kinds=K"
     invariants:
       - "the line holds counts and kinds only"
+  c1-3-4-guardrails-every-rule-trips-its-case:
+    formula: "run_on(SAMPLES, demo_policy) prints one row per case with its stage, action and rule, then the summary; every rule trips on its case and not on its near miss"
+    domain: "one offline run of the lesson34_guardrails bin (the lesson 3.4 demo scene)"
+    codomain: "Summary with contract_holds() = true, or an error"
+    invariants:
+      - "mismatches = 0 and leaks = 0"
+      - "each of the six rules has a trip and a near miss"
+    postconditions:
+      - "summary.contract_holds()"
 
 proof_obligations:
+  - type: invariant
+    property: "The lesson 3.4 run trips every rule on its case and on no near miss"
+    formal: "run_on(SAMPLES, demo_policy) = Ok(s) ⇒ contract_holds(s)"
+    applies_to: c1-3-4-guardrails-every-rule-trips-its-case
   - type: invariant
     property: "Every rule has a trip and a near miss on its own stage"
     formal: "∀ r ∈ RULES: trips(r) ≥ 1 ∧ near_misses(r) ≥ 1"
@@ -76,6 +89,11 @@ falsification_tests:
     prediction: "lesson34_guardrails prints 'contract: every guardrail trips on its case and not on its near miss OK'"
     test: "tests/bins.rs::lesson34_prints_its_contract"
     if_fails: "the bin no longer asserts the contract"
+  - id: FALSIFY-L34-008
+    rule: "The lesson 3.4 scene contract is refused when a rule does not fire"
+    prediction: "A case whose rule must trip, on text that does not trip it, is a mismatch and contract_holds() is false"
+    test: "guard_demo::tests::falsifier_a_rule_that_does_not_fire_is_a_mismatch"
+    if_fails: "the scene contract can hold with a dead rule"
 
 qa_gate:
   id: F-L34-001
