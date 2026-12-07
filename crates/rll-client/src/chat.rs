@@ -127,8 +127,18 @@ impl Client {
         format!("{}/v1/chat/completions", self.base_url)
     }
 
+    /// The JSON sent for `req`. llama.cpp reuses its prompt cache by default, and a reused cache
+    /// can change a greedy answer when the same prompt is asked again, so it is switched off.
+    fn body(&self, req: &ChatRequest) -> String {
+        let mut body = serde_json::to_value(req).expect("ChatRequest always serializes");
+        if self.runtime == Runtime::LlamaCpp {
+            body["cache_prompt"] = false.into();
+        }
+        body.to_string()
+    }
+
     pub fn chat(&self, req: &ChatRequest) -> Result<Completion, Error> {
-        let body = serde_json::to_string(req).expect("ChatRequest always serializes");
+        let body = self.body(req);
         let reply = self.transport.post_json(&self.endpoint(), &body)?;
         let parsed: ChatResponse =
             serde_json::from_str(&reply.body).map_err(|e| Error::Json(e.to_string()))?;
@@ -179,6 +189,19 @@ mod tests {
     #[test]
     fn endpoint_trims_trailing_slash() {
         assert_eq!(client("{}").endpoint(), "http://x:1/v1/chat/completions");
+    }
+
+    #[test]
+    fn only_llamacpp_is_told_not_to_reuse_its_prompt_cache() {
+        let sent = |runtime| {
+            let f = Fixture::new("{}", Duration::from_millis(1));
+            let c = Client::new(runtime, "http://x:1", Box::new(f));
+            let body = c.body(&ChatRequest::new("m", "p"));
+            serde_json::from_str::<serde_json::Value>(&body).unwrap()
+        };
+        assert_eq!(sent(Runtime::LlamaCpp)["cache_prompt"], false);
+        assert!(sent(Runtime::Apr).get("cache_prompt").is_none());
+        assert!(sent(Runtime::Ollama).get("cache_prompt").is_none());
     }
 
     #[test]
