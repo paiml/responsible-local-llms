@@ -36,8 +36,9 @@ pub fn run_at<F: Fn(&str) -> Option<String>>(
     let mut answers = Vec::new();
     for rt in Runtime::ALL {
         let client = client_for(rt, Some(&rt.base_url_from(&lookup)), live);
-        // One warm-up request first (issue #58): the first request pays model load and prompt
-        // processing, so timing it would report latency, not speed. Only the second is measured.
+        // One warm-up request first (issue #58): the first request pays model load, so timing it
+        // would report latency, not speed. Only the second is measured. llama.cpp runs with its
+        // prompt cache off (#126), so its figure still includes processing the prompt.
         let req = ChatRequest::direct("qwen3-0.6b", PROMPT);
         client.chat(&req)?;
         let c = client.chat(&req)?;
