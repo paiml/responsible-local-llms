@@ -2,8 +2,8 @@
 //! Modeled on `crates/ch1-sovereign/src/{economics.rs, quantize.rs}`.
 //!
 //! Intentionally buggy starter:
-//! 1. `breakeven_mtok` does not check `margin > 0.0`.
-//! 2. `idle_waste_usd` uses `busy_hours_per_day` instead of idle hours.
+//! 1. `breakeven_mtok` returns `Some(...)` even when local energy cost meets or exceeds hosted price.
+//! 2. `idle_waste_usd` prices busy hours instead of non-negative idle hours.
 
 /// Bits per weight of the GGUF quantization levels compared in Chapter 1.
 pub const LEVELS: [(&str, f64); 3] = [("q4_k_m", 4.85), ("q8_0", 8.5), ("f16", 16.0)];
@@ -47,14 +47,14 @@ impl Inputs {
     }
 
     /// Monthly volume (million tokens) where local matches hosted cost.
-    /// BUG: missing `margin > 0.0` guard!
+    /// BUG: returns `Some(inf)` at equality and `Some(negative)` when energy exceeds hosted price.
     pub fn breakeven_mtok(&self) -> Option<f64> {
         let margin = self.hosted_usd_per_mtok - self.energy_usd_per_mtok();
         Some(self.fixed_monthly_usd() / margin)
     }
 
     /// Monthly spend wasted on idle rented GPU hours.
-    /// BUG: uses busy hours instead of idle hours (24.0 - busy_hours_per_day)!
+    /// BUG: prices busy hours instead of non-negative idle hours.
     pub fn idle_waste_usd(&self) -> f64 {
         self.rented_gpu_usd_per_hour * self.busy_hours_per_day * 30.0
     }
