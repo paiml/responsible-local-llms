@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
 # Falsifier for lab/check.sh (the C6 lab gate). Runs the lab check's own self-test: the
 # starter must fail on its planted tests, the solution must pass, and every wrong answer
-# (tampered tests, a build script, a cargo config directory, a 0-test crate) must be refused
-# by the check's own message. It also proves the shasum fallback agrees with sha256sum.
-# Runs under `make test`, the CI test step, so the grader cannot rot unnoticed.
+# (tampered tests, a tampered Cargo.toml, a missing test file, a build script, a cargo config
+# directory, cargo config in the cargo home or above the grading copy, a 0-test crate) must be
+# refused by the check's own message; a compiler wrapper in the environment must not reach cargo.
+# It also proves the shasum fallback agrees with sha256sum.
+# Runs under `make test` (the `test` step of .github/workflows/ci.yml), so the grader cannot rot
+# unnoticed. The host needs `shasum` and a cargo home with no config.toml (the lab image and the
+# hosted CI runner both qualify); a host with one fails here, by design, with the path named.
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 out=$(mktemp) || exit 1

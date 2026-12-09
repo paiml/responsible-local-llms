@@ -1,13 +1,18 @@
 # Coursera Labs image for C6: Responsible AI, Local-First (Sovereign Economics & Quantization).
-# Digest-pinned stdlib-only Rust crate, offline-warmed so `cargo test --offline`
-# runs with zero network access.
+# Digest-pinned stdlib-only Rust crate. It declares no dependencies, so `cargo test --offline`
+# needs no network; the build step below only proves the starter and harness compile in the image.
 # Learner container ships only starter/ (never solution/); learners run `./check.sh`
 # inside the container, while `check.sh --self-test` runs in a repo checkout where
 # `lab/solution/` lives.
 #
 # Tool manifest (all verified present below):
 #   - Base image (rust:1.95-slim): sh, bash, cargo, rustc, awk, sha256sum,
-#     mktemp, nice, cat, rm, dirname, pwd, chmod, cp, mkdir, printf
+#     mktemp, nice, cat, rm, dirname, pwd, chmod, cp, mkdir, printf, ln
+#   - ln is called only by `check.sh --self-test`, which runs in a repo checkout, not in this image.
+#   - The base image digest is an OCI index; `docker buildx imagetools inspect` on it lists
+#     linux/amd64 and linux/arm64/v8 manifests, so the same tool loop applies on both arches.
+# check.sh is copied root-owned and read-only into a root-owned directory, so the learner
+# cannot rewrite the grader or its pinned digests; only starter/ is learner-writable.
 FROM rust:1.95-slim@sha256:e14e87345b4d5964ddcc3491d27ee046a0f23820f340c3c1e24da6880141f7c0
 
 ENV CARGO_TERM_COLOR=never
@@ -18,23 +23,22 @@ RUN useradd -m -s /bin/bash learner \
     && chown -R learner:learner /home/learner/.cargo
 
 # Verify every tool called by lab/check.sh is present in the image.
-RUN for tool in sh bash cargo rustc awk sha256sum mktemp nice cat rm dirname pwd chmod cp mkdir printf; do \
+RUN for tool in sh bash cargo rustc awk sha256sum mktemp nice cat rm dirname pwd chmod cp mkdir printf ln; do \
       command -v "$tool" >/dev/null 2>&1 || { echo "missing required tool: $tool" >&2; exit 1; }; \
-    done
+    done \
+    && cargo --version && rustc --version
 
-# Created by root in its own step and owned by learner, so the learner can write in lab/.
-RUN mkdir -p /home/learner/lab && chown learner:learner /home/learner/lab
 WORKDIR /home/learner/lab
 
 COPY --chown=learner:learner starter/ ./starter/
-COPY --chown=learner:learner check.sh ./check.sh
+COPY check.sh ./check.sh
 COPY --chown=learner:learner README.md ./README.md
 # Coursera Labs VS Code setting to open README.md in markdown preview.
 COPY --chown=learner:learner .vscode/ ./.vscode/
 
-RUN chmod +x /home/learner/lab/check.sh
+RUN chmod 555 /home/learner/lab/check.sh
 
 USER learner
 
 # Compile starter + test harness offline (must succeed; never swallows errors).
-RUN cd /home/learner/lab/starter && cargo test --offline --no-run
+RUN cd /home/learner/lab/starter && cargo test --offline --no-run && rm -rf target
