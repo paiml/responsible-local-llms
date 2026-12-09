@@ -1,0 +1,11 @@
+[workspace]
+
+[package]
+name = "sovereign-lab"
+version = "0.1.0"
+edition = "2021"
+description = "C6 Coursera Lab: sovereign local LLM economics and quantization contracts (stdlib-only)"
+license = "MIT"
+publish = false
+
+[dependencies]
