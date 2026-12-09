@@ -4,6 +4,8 @@
 
 ![Responsible Generative AI and Local LLMs: model size by quantization, local against hosted cost, Elo ranking and red-team results, all drawn from this repo's own offline demos](docs/hero.png)
 
+[![CI](https://github.com/paiml/responsible-local-llms/actions/workflows/ci.yml/badge.svg)](https://github.com/paiml/responsible-local-llms/actions/workflows/ci.yml)
+
 Companion code for the LinkedIn Learning course *Responsible Generative AI and Local LLMs*.
 One Rust workspace, one test suite, and three local runtimes serving the same model:
 [apr](https://github.com/paiml/aprender), [Ollama](https://ollama.com) and [llama.cpp](https://github.com/ggml-org/llama.cpp).
