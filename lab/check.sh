@@ -24,6 +24,29 @@ file_sha256() {
   fi
 }
 
+# verify_pins: the grading pins. Cargo.toml and the test file must match their digests,
+# and nothing may run code or change cargo's configuration before the tests do:
+# build.rs (a build script runs before the test binary and could rewrite it) and .cargo/
+# (cargo reads its config from there) are refused.
+verify_pins() {
+  dir="$1"
+  [ -f "$dir/Cargo.toml" ] || fail "no Cargo.toml in $dir"
+  [ -f "$dir/$TEST_REL" ] || fail "grading tests modified: missing $TEST_REL in $dir"
+
+  actual_cargo_sha=$(file_sha256 "$dir/Cargo.toml")
+  if [ "$actual_cargo_sha" != "$CARGO_TOML_SHA256" ]; then
+    fail "grading manifest modified: Cargo.toml sha256 mismatch (edit only src/lib.rs)"
+  fi
+
+  actual_tests_sha=$(file_sha256 "$dir/$TEST_REL")
+  if [ "$actual_tests_sha" != "$TESTS_SHA256" ]; then
+    fail "grading tests modified: $TEST_REL sha256 mismatch (edit only src/lib.rs)"
+  fi
+
+  [ ! -e "$dir/build.rs" ] || fail "grading build script present: build.rs is not allowed (edit only src/lib.rs)"
+  [ ! -e "$dir/.cargo" ] || fail "grading cargo config present: .cargo/ is not allowed (edit only src/lib.rs)"
+}
+
 verify_and_run_tests() {
   dir="$1"
   suite="$2"
@@ -34,39 +57,40 @@ verify_and_run_tests() {
   trap 'rm -rf "${scratch:?}"' EXIT INT TERM
   out="$scratch/cargo-test.log"
 
-  target_dir="${CARGO_TARGET_DIR:-}"
-  if [ -z "$target_dir" ] && [ "$lab" != "/home/learner/lab" ]; then
-    target_dir="$scratch/target"
+  # Grade a private copy. Cargo reads config from the crate's ancestor directories and from
+  # $CARGO_HOME (default $HOME/.cargo). The learner can write to both, so refuse any cargo
+  # config above the copy or in the cargo home, rather than letting it change what the tests see.
+  # HOME is not overridden: the sandbox's cargo wrapper only admits the caller's own HOME.
+  work="$scratch/crate"
+  cp -R "$dir" "$work" || fail "cannot copy the crate for grading"
+  up="$scratch"
+  while :; do
+    if [ -e "$up/.cargo/config.toml" ] || [ -e "$up/.cargo/config" ]; then
+      fail "cargo config found above the grading copy ($up/.cargo): not allowed"
+    fi
+    [ "$up" = / ] && break
+    up=$(dirname "$up")
+  done
+  cargo_home="${CARGO_HOME:-${HOME:-/}/.cargo}"
+  if [ -e "$cargo_home/config.toml" ] || [ -e "$cargo_home/config" ]; then
+    fail "cargo config found in cargo home ($cargo_home): not allowed for grading"
+  fi
+  if [ -n "$suite" ]; then
+    verify_pins "$work"
   fi
 
   if [ -n "$suite" ]; then
-    if [ -n "$target_dir" ]; then
-      (
-        cd "$dir" || exit 1
-        CARGO_TARGET_DIR="$target_dir" nice -n 10 cargo test -j 8 --test "$suite" --offline
-      ) > "$out" 2>&1
-      rc=$?
-    else
-      (
-        cd "$dir" || exit 1
-        nice -n 10 cargo test -j 8 --test "$suite" --offline
-      ) > "$out" 2>&1
-      rc=$?
-    fi
+    (
+      cd "$work" || exit 1
+      nice -n 10 cargo test -j 8 --test "$suite" --offline
+    ) > "$out" 2>&1
+    rc=$?
   else
-    if [ -n "$target_dir" ]; then
-      (
-        cd "$dir" || exit 1
-        CARGO_TARGET_DIR="$target_dir" nice -n 10 cargo test -j 8 --offline
-      ) > "$out" 2>&1
-      rc=$?
-    else
-      (
-        cd "$dir" || exit 1
-        nice -n 10 cargo test -j 8 --offline
-      ) > "$out" 2>&1
-      rc=$?
-    fi
+    (
+      cd "$work" || exit 1
+      nice -n 10 cargo test -j 8 --offline
+    ) > "$out" 2>&1
+    rc=$?
   fi
 
   passed=$(awk '/^test result: ok\./ { s += $4 } END { print s + 0 }' "$out")
@@ -92,19 +116,7 @@ verify_and_run_tests() {
 
 grade_submission() {
   dir="$1"
-  [ -f "$dir/Cargo.toml" ] || fail "no Cargo.toml in $dir"
-  [ -f "$dir/$TEST_REL" ] || fail "grading tests modified: missing $TEST_REL in $dir"
-
-  actual_cargo_sha=$(file_sha256 "$dir/Cargo.toml")
-  if [ "$actual_cargo_sha" != "$CARGO_TOML_SHA256" ]; then
-    fail "grading manifest modified: Cargo.toml sha256 mismatch (edit only src/lib.rs)"
-  fi
-
-  actual_tests_sha=$(file_sha256 "$dir/$TEST_REL")
-  if [ "$actual_tests_sha" != "$TESTS_SHA256" ]; then
-    fail "grading tests modified: $TEST_REL sha256 mismatch (edit only src/lib.rs)"
-  fi
-
+  verify_pins "$dir"
   verify_and_run_tests "$dir" "$TEST_TARGET"
 }
 
@@ -164,6 +176,26 @@ if [ "${1:-}" = "--self-test" ]; then
   esac
   echo "  PASS tampered grading tests rejected"
 
+  # 3b. A build script or a cargo config directory must be refused before cargo runs.
+  for extra in build.rs .cargo; do
+    rm -rf "${st_scratch:?}/extra"
+    cp -R "$lab/solution" "$st_scratch/extra" || fail "self-test: cannot copy solution"
+    if [ "$extra" = build.rs ]; then
+      printf 'fn main() {}\n' > "$st_scratch/extra/build.rs"
+    else
+      mkdir -p "$st_scratch/extra/.cargo"
+      printf '[build]\nrustflags = []\n' > "$st_scratch/extra/.cargo/config.toml"
+    fi
+    (grade_submission "$st_scratch/extra") > "$st_scratch/extra.log" 2>&1
+    rc=$?
+    [ "$rc" -ne 0 ] || fail "self-test: $extra unexpectedly passed"
+    case $(cat "$st_scratch/extra.log") in
+      *"grading "*"not allowed"*) ;;
+      *) cat "$st_scratch/extra.log" >&2; fail "self-test: $extra rejected for unexpected reason" ;;
+    esac
+    echo "  PASS $extra rejected before cargo runs"
+  done
+
   # 4. Genuine 0-test crate must trigger the anti-vacuity guard.
   vac="$st_scratch/vacuous"
   mkdir -p "$vac/src"
@@ -188,6 +220,17 @@ EOF
     *) cat "$st_scratch/vacuous.log" >&2; fail "self-test: 0-test crate did not hit anti-vacuity guard" ;;
   esac
   echo "  PASS anti-vacuity fails on 0-test crate"
+
+  # 5. The shasum fallback (hosts without sha256sum) must agree with sha256sum on a real file.
+  command -v shasum > /dev/null 2>&1 || fail "self-test: shasum is required to test its fallback"
+  fb="$st_scratch/fallback-bin"
+  mkdir -p "$fb"
+  ln -s "$(command -v shasum)" "$fb/shasum" || fail "self-test: cannot link shasum"
+  ln -s "$(command -v awk)" "$fb/awk" || fail "self-test: cannot link awk"
+  want=$(file_sha256 "$lab/solution/Cargo.toml")
+  got=$( (PATH="$fb"; file_sha256 "$lab/solution/Cargo.toml") )
+  [ -n "$want" ] && [ "$got" = "$want" ] || fail "self-test: shasum fallback digest differs from sha256sum"
+  echo "  PASS shasum fallback agrees with sha256sum"
 
   echo "SELF-TEST OK"
   exit 0

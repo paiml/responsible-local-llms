@@ -10,6 +10,7 @@ test:
 	scripts/test-whisper-pipeline.sh
 	scripts/test-live-suite-partial.sh
 	scripts/test-course-manifest.sh
+	scripts/test-lab-check.sh
 
 # 100% of demo and client lines, bins included (they run as subprocesses in tests/bins.rs).
 coverage:
