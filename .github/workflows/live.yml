@@ -1,4 +1,5 @@
 name: live (nightly LAB)
+run-name: "live (${{ inputs.leg && inputs.leg != 'all' && format('ONE LEG: {0}', inputs.leg) || 'whole suite' }})"
 
 # LAB check: cannot block a merge or a release, so it never runs in a PR.
 on:
@@ -13,7 +14,8 @@ on:
         options: [all, apr, llamacpp, ollama, together]
 
 concurrency:
-  group: live-${{ github.ref }}
+  # Per leg too: a hand run of one leg must not cancel or replace a nightly on main.
+  group: live-${{ github.ref }}-${{ inputs.leg || 'all' }}
   cancel-in-progress: true
 
 permissions:
@@ -27,8 +29,8 @@ jobs:
   live:
     name: live
     runs-on: [self-hosted, Linux, ARM64, gx10, docker]
-    # The four legs' own limits (45 + 30 + 15 + 10) and 5 for setup.
-    timeout-minutes: 105
+    # The four step limits (67 + 47 + 17 + 12 = 143) and 7 for setup.
+    timeout-minutes: 150
     env:
       LEG: ${{ inputs.leg || 'all' }}
     steps:
@@ -36,7 +38,11 @@ jobs:
       - name: check docker and apr (checks only)
         id: check
         run: |
-          [ "$LEG" = all ] || echo "::notice::hand run of the $LEG leg only: not the whole suite"
+          case $LEG in all | apr | llamacpp | ollama | together) ;; *) echo "unknown leg '$LEG'" >&2; exit 1 ;; esac
+          if [ "$LEG" != all ]; then
+            echo "::notice::ONE LEG ($LEG): a hand run, not the whole suite"
+            echo "ONE LEG ($LEG): a hand run, not the whole suite" >> "$GITHUB_STEP_SUMMARY"
+          fi
           docker info >/dev/null
           # apr is installed under $HOME/.cargo/bin, which the runner PATH omits. Add it; never install.
           export PATH="$HOME/.cargo/bin:$PATH"
@@ -49,25 +55,29 @@ jobs:
           path: .cache/models
           key: rll-model-qwen3-0.6b-q4_k_m-ac2d97712095a558
       # One step per leg, so a slow one says which it is, and a failed one does not stop the
-      # others; any red step keeps the job red. All runtimes run on the processor. Minutes beside
-      # each limit are from the job logs of 24 November to 25 December.
-      - name: apr leg # 19 to 37 quiet, 42 at load 27
+      # others; any red step keeps the job red. All runtimes run on the processor.
+      # The limit of a leg is the `timeout` in its command: a step limit ends only the step's
+      # shell and leaves the suite running, so it sits 2 minutes above. `exec` hands a cancel
+      # to `timeout`, which passes it to the whole leg; the script's trap then removes its
+      # container and server. Each limit is at least 1.5 times the longest leg that ran to its
+      # end in the job logs of 24 November to 25 December (minutes beside each name).
+      - name: apr leg # 18 to 38 from 7 to 24 December, 43 at load 27
         if: ${{ !cancelled() && steps.check.outcome == 'success' && (env.LEG == 'all' || env.LEG == 'apr') }}
-        timeout-minutes: 45
-        run: RLL_LEG=apr make live
-      - name: llama.cpp leg # 4 to 8 quiet, over 16 (unfinished) at load 27
+        timeout-minutes: 67
+        run: exec timeout -k 60 65m env RLL_LEG=apr make live
+      - name: llama.cpp leg # 1.8 to 8.7, once 27.6 (14 December)
         if: ${{ !cancelled() && steps.check.outcome == 'success' && (env.LEG == 'all' || env.LEG == 'llamacpp') }}
-        timeout-minutes: 30
-        run: RLL_LEG=llamacpp make live
-      - name: ollama leg # 3 to 9 quiet
+        timeout-minutes: 47
+        run: exec timeout -k 60 45m env RLL_LEG=llamacpp make live
+      - name: ollama leg # 3 to 9
         if: ${{ !cancelled() && steps.check.outcome == 'success' && (env.LEG == 'all' || env.LEG == 'ollama') }}
-        timeout-minutes: 15
-        run: RLL_LEG=ollama make live
+        timeout-minutes: 17
+        run: exec timeout -k 60 15m env RLL_LEG=ollama make live
       - name: lesson 1.2, all three runtimes at once # about 2
         if: ${{ !cancelled() && steps.check.outcome == 'success' && (env.LEG == 'all' || env.LEG == 'together') }}
-        timeout-minutes: 10
-        run: RLL_LEG=together make live
-      # A step cut at its limit does not run the script's own cleanup.
+        timeout-minutes: 12
+        run: exec timeout -k 60 10m env RLL_LEG=together make live
+      # Backstop for what a KILL left behind.
       - name: remove this run's containers
         if: always()
         run: docker ps -aq --filter "label=rll.run=$GITHUB_RUN_ID" | xargs -r docker rm -f

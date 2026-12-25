@@ -54,10 +54,20 @@ fi
 containers=()
 pids=()
 cleanup() {
+  trap '' INT TERM # a cancelled run signals twice: the second must not cut the cleanup
   for c in "${containers[@]}"; do docker rm -f "$c" >/dev/null 2>&1 || true; done
-  for p in "${pids[@]}"; do kill "$p" 2>/dev/null || true; done
+  for p in "${pids[@]}"; do
+    kill "$p" 2>/dev/null || true
+    for _ in 1 2 3 4 5; do kill -0 "$p" 2>/dev/null || break; sleep 1; done
+    kill -9 "$p" 2>/dev/null || true
+  done
 }
 trap cleanup EXIT
+# Two runs can be on the machine at once (a hand run of one leg beside the nightly): each has
+# its own container names and apr port (18081 without a run id).
+tag=${GITHUB_RUN_ID:-local}-$$
+digits=${GITHUB_RUN_ID:-}
+apr_port=$((18081 + 10#0${digits//[!0-9]/} % 900))
 
 # Start a container with the model copied in (no host bind mount). Sets CONTAINER_IP to its
 # bridge IP. Never call it inside $(...): a subshell's containers+= never reaches cleanup,
@@ -84,20 +94,20 @@ base_url() { # runtime -> sets BASE
   case $rt in
     llamacpp)
       need docker "llama.cpp runs from $LLAMACPP_IMAGE"
-      start_container "rll-llamacpp-$$" "$LLAMACPP_IMAGE" -m /tmp/model.gguf --host 0.0.0.0 --port 8080
+      start_container "rll-llamacpp-$tag" "$LLAMACPP_IMAGE" -m /tmp/model.gguf --host 0.0.0.0 --port 8080
       BASE=http://$CONTAINER_IP:8080
       wait_up "$BASE/health" "llama.cpp" ;;
     ollama)
       need docker "Ollama runs from $OLLAMA_IMAGE"
-      start_container "rll-ollama-$$" "$OLLAMA_IMAGE"
+      start_container "rll-ollama-$tag" "$OLLAMA_IMAGE"
       BASE=http://$CONTAINER_IP:11434
       wait_up "$BASE/api/tags" "ollama"
-      docker exec "rll-ollama-$$" sh -c "printf 'FROM /tmp/model.gguf\n' > /tmp/Modelfile && ollama create $MODEL_NAME -f /tmp/Modelfile" >/dev/null ;;
+      docker exec "rll-ollama-$tag" sh -c "printf 'FROM /tmp/model.gguf\n' > /tmp/Modelfile && ollama create $MODEL_NAME -f /tmp/Modelfile" >/dev/null ;;
     apr)
       need apr "the apr leg runs scripts/serve-apr.sh"
-      GGUF=$gguf RLL_APR_PORT=18081 scripts/serve-apr.sh >"${RLL_APR_LOG:-/dev/null}" 2>&1 &
+      GGUF=$gguf RLL_APR_PORT=$apr_port scripts/serve-apr.sh >"${RLL_APR_LOG:-/dev/null}" 2>&1 &
       pids+=("$!")
-      BASE=http://127.0.0.1:18081
+      BASE=http://127.0.0.1:$apr_port
       wait_up "$BASE/v1/models" "apr" ;;
     *) die "unknown runtime '$rt' (apr, ollama, llamacpp)" ;;
   esac
