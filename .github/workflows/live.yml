@@ -5,6 +5,12 @@ on:
   schedule:
     - cron: "17 3 * * *"
   workflow_dispatch:
+    inputs:
+      leg:
+        description: "Run one leg only, to prove a change by hand; 'all' is the whole suite."
+        type: choice
+        default: all
+        options: [all, apr, llamacpp, ollama, together]
 
 concurrency:
   group: live-${{ github.ref }}
@@ -21,11 +27,16 @@ jobs:
   live:
     name: live
     runs-on: [self-hosted, Linux, ARM64, gx10, docker]
-    timeout-minutes: 60
+    # The four legs' own limits (45 + 30 + 15 + 10) and 5 for setup.
+    timeout-minutes: 105
+    env:
+      LEG: ${{ inputs.leg || 'all' }}
     steps:
       - uses: actions/checkout@v4
       - name: check docker and apr (checks only)
+        id: check
         run: |
+          [ "$LEG" = all ] || echo "::notice::hand run of the $LEG leg only: not the whole suite"
           docker info >/dev/null
           # apr is installed under $HOME/.cargo/bin, which the runner PATH omits. Add it; never install.
           export PATH="$HOME/.cargo/bin:$PATH"
@@ -37,8 +48,29 @@ jobs:
         with:
           path: .cache/models
           key: rll-model-qwen3-0.6b-q4_k_m-ac2d97712095a558
-      - name: live suite (apr, llama.cpp, Ollama, lesson 1.2 on all three)
-        run: make live RUNTIMES="apr llamacpp ollama"
+      # One step per leg, so a slow one says which it is, and a failed one does not stop the
+      # others; any red step keeps the job red. All runtimes run on the processor. Minutes beside
+      # each limit are from the job logs of 24 November to 25 December.
+      - name: apr leg # 19 to 37 quiet, 42 at load 27
+        if: ${{ !cancelled() && steps.check.outcome == 'success' && (env.LEG == 'all' || env.LEG == 'apr') }}
+        timeout-minutes: 45
+        run: RLL_LEG=apr make live
+      - name: llama.cpp leg # 4 to 8 quiet, over 16 (unfinished) at load 27
+        if: ${{ !cancelled() && steps.check.outcome == 'success' && (env.LEG == 'all' || env.LEG == 'llamacpp') }}
+        timeout-minutes: 30
+        run: RLL_LEG=llamacpp make live
+      - name: ollama leg # 3 to 9 quiet
+        if: ${{ !cancelled() && steps.check.outcome == 'success' && (env.LEG == 'all' || env.LEG == 'ollama') }}
+        timeout-minutes: 15
+        run: RLL_LEG=ollama make live
+      - name: lesson 1.2, all three runtimes at once # about 2
+        if: ${{ !cancelled() && steps.check.outcome == 'success' && (env.LEG == 'all' || env.LEG == 'together') }}
+        timeout-minutes: 10
+        run: RLL_LEG=together make live
+      # A step cut at its limit does not run the script's own cleanup.
+      - name: remove this run's containers
+        if: always()
+        run: docker ps -aq --filter "label=rll.run=$GITHUB_RUN_ID" | xargs -r docker rm -f
 
   whisper:
     name: whisper

@@ -8,6 +8,9 @@
 # Env: RLL_QUANT (set to q4_k_m here: the cached model) labels the lesson3_quality score.
 #      RLL_MODEL_DIR  where the test model is cached (default .cache/models)
 #      RLL_APR_LOG    file for the apr server output (default /dev/null)
+#      RLL_LEG        one part of the suite, for a CI step of its own: apr, llamacpp or ollama
+#                     (that runtime's demo-bin tests) or together (lesson 1.2, all three up).
+#                     Unset or "all": the whole suite. A leg never prints the suite's PASS.
 #
 # A runtime that cannot start fails the run with a message naming what is missing.
 # Lesson 1.2 asks all three runtimes in one run, so the suite always needs all three up at
@@ -29,6 +32,12 @@ read -r -a runtimes <<< "${*:-${RLL_LIVE_RUNTIMES:-apr llamacpp ollama}}"
 for want in apr llamacpp ollama; do
   [[ " ${runtimes[*]} " == *" $want "* ]] || die "lesson 1.2 needs apr, llamacpp and ollama in one run; $want is missing from (${runtimes[*]})"
 done
+leg=${RLL_LEG:-all}
+case $leg in
+  all | together) ;;
+  apr | llamacpp | ollama) runtimes=("$leg") ;;
+  *) die "unknown leg '$leg' (all, apr, llamacpp, ollama, together)" ;;
+esac
 need curl "used to fetch the test model and probe health"
 need sha256sum "used to verify the test model"
 
@@ -55,7 +64,7 @@ trap cleanup EXIT
 # so the container leaks (40 rll-* containers and ~70 GB RSS on gx10, 2026-11-27).
 start_container() { # name image args...
   local name=$1 image=$2; shift 2
-  docker create --name "$name" "$image" "$@" >/dev/null
+  docker create --name "$name" --label "rll.run=${GITHUB_RUN_ID:-local}" "$image" "$@" >/dev/null
   containers+=("$name")
   docker cp "$gguf" "$name:/tmp/model.gguf" >/dev/null
   docker start "$name" >/dev/null
@@ -99,6 +108,7 @@ for rt in "${runtimes[@]}"; do
   base_url "$rt"
   urls[$rt]=$BASE
   echo "live-suite: $rt up at $BASE"
+  [[ $leg == together ]] && continue
   RLL_LIVE=1 RLL_QUANT=q4_k_m RLL_RUNTIME=$rt RLL_BASE_URL=$BASE RLL_MODEL=$MODEL_NAME \
     cargo test -q -p ch1-sovereign --test configured_runtime -- --nocapture --test-threads 1
   RLL_LIVE=1 RLL_RUNTIME=$rt RLL_BASE_URL=$BASE RLL_MODEL=$MODEL_NAME \
@@ -109,10 +119,14 @@ for rt in "${runtimes[@]}"; do
     cargo test -q -p ch3-redteam --test configured_runtime -- --nocapture --test-threads 1
   echo "live-suite: $rt PASS"
 done
+if [[ $leg != all && $leg != together ]]; then
+  echo "live-suite: leg $leg done (one part, not the suite)"
+  exit 0
+fi
 # Lesson 1.2 asks all three runtimes in one run, so it needs all three up at once. The
 # servers started above stay up until this script exits.
 RLL_LIVE=1 RLL_MODEL=$MODEL_NAME RLL_BASE_URL_APR=${urls[apr]} RLL_BASE_URL_OLLAMA=${urls[ollama]} \
   RLL_BASE_URL_LLAMACPP=${urls[llamacpp]} \
   cargo test -q -p ch1-sovereign --test three_runtimes_live -- --nocapture --test-threads 1
 echo "live-suite: lesson 1.2 PASS (all three runtimes at once)"
-echo "live-suite: PASS (${runtimes[*]})"
+[[ $leg == together ]] || echo "live-suite: PASS (${runtimes[*]})"

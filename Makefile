@@ -9,6 +9,7 @@ test:
 	cargo test --workspace
 	scripts/test-whisper-pipeline.sh
 	scripts/test-live-suite-partial.sh
+	scripts/test-live-suite-leg.sh
 	scripts/test-course-manifest.sh
 	scripts/test-lab-check.sh
 
